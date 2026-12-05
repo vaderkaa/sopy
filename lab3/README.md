@@ -1,6 +1,6 @@
 # LAB3
 
-**Idea wątku**
+### Idea wątku
 
 Wątek to niezależny strumień wykonania kodu wewnątrz tego samego procesu (jak współlokatorzy w jednym mieszkaniu). Wątki współdzielą pamięć globalną, stertę (`malloc`) i deskryptory plików, ale każdy ma własny stos (zmienne lokalne), licznik rozkazów, maskę sygnałów oraz identyfikator tid (`pthread_t`).
 
@@ -13,13 +13,13 @@ int pthread_create(pthread_t *restrict thread,
                    void *restrict arg);
 ```
 
-**Identyfikator wątku zostanie zapisany do pierwszego argumentu** - wartość zwracana przez `pthread_create` niesie informacje jedynie o poprawnym wykonaniu funkcji lub błędzie! Funkcje `pthread_*` zwracają kod błędu bezpośrednio (0 = sukces), **nie ustawiają `errno`** (stąd makro `HANDLE_ERR` zamiast `ERR`).
+* **Identyfikator wątku zostanie zapisany do pierwszego argumentu** - wartość zwracana przez `pthread_create` niesie informacje jedynie o poprawnym wykonaniu funkcji lub błędzie! Funkcje `pthread_*` zwracają kod błędu bezpośrednio (0 = sukces), **nie ustawiają `errno`** (stąd makro `HANDLE_ERR` zamiast `ERR`).
 
-Drugi argument pozwala wyspecyfikować atrybuty wątku (`man 3p pthread_attr_destroy` i `man -k pthread_attr_set` - wyświetla listę wszystkich funkcji, którymi ustawia się konkretne atrybuty wątku). Przekazując `NULL` ustawimy **domyślne wartości** artybutów.
+* Drugi argument pozwala wyspecyfikować atrybuty wątku (`man 3p pthread_attr_destroy` i `man -k pthread_attr_set` - wyświetla listę wszystkich funkcji, którymi ustawia się konkretne atrybuty wątku). Przekazując `NULL` ustawimy **domyślne wartości** artybutów.
 
-Trzecim argumentem pthread_create jest wskaźnik na funkcję o sygnaturze `void *function(void *args)`, która będzie wykonywana przez nowoutworzony wątek.
+* Trzecim argumentem pthread_create jest wskaźnik na funkcję o sygnaturze `void *function(void *args)`, która będzie wykonywana przez nowoutworzony wątek.
 
-Ostatni argument służy do przekazania argumentów do funkcji. Jest typu `void*`, co w C oznacza **wskaźnik o nieustalonym typie** - na cokolwiek. Żeby go użyć musimy zrzutować go właściwy typ.
+* Ostatni argument służy do przekazania argumentów do funkcji. Jest typu `void*`, co w C oznacza **wskaźnik o nieustalonym typie** - na cokolwiek. Żeby go użyć musimy zrzutować go właściwy typ.
 
 **Jak to wygląda w kodzie krok po kroku?**
 
@@ -43,23 +43,24 @@ Nowy wątek dziedziczy po rodzicu maskę blokowanych sygnałów, ale nie dziedzi
 int pthread_join(pthread_t thread, void **value_ptr);
 ```
 
-**`thread` (1. argument):** Konkretny identyfikator wątku (wartość zmiennej `pthread_t`, bez `&`), na który chcesz poczekać. Jeśli ten wątek już zdążył skończyć pracę wcześniej, `pthread_join` nie blokuje, tylko od razu odbiera wynik i idzie dalej. To znaczy, że funkcja sprawdza stan wątku o podanym tid i ma dwie ścieżki:
+* **`thread` (1. argument):** Konkretny identyfikator wątku (wartość zmiennej `pthread_t`, bez `&`), na który chcesz poczekać. Jeśli ten wątek już zdążył skończyć pracę wcześniej, `pthread_join` nie blokuje, tylko od razu odbiera wynik i idzie dalej. To znaczy, że funkcja sprawdza stan wątku o podanym tid i ma dwie ścieżki:
 
-**Scenariusz 1: Wątek nadal pracuje**   
-System usypia wątek wywołujący (np. `main`) i zdejmuje go z procesora. Gdy wątek tid w końcu dojdzie do return, system budzi `main`, przekazuje mu wynik i dopiero wtedy kasuje rekord kontrolny wątku tid.
+  **Scenariusz 1: Wątek nadal pracuje**   
+  System usypia wątek wywołujący (np. `main`) i zdejmuje go z procesora. Gdy wątek tid w końcu dojdzie do return, system budzi `main`, przekazuje mu wynik i dopiero wtedy kasuje rekord kontrolny wątku tid.
 
-**Scenariusz 2: Wątek już czeka w „poczekalni”**   
-`pthread_join` widzi flagę „już zakończony”, więc w ogóle nie usypia `main` – po prostu od razu kopiuje zapisany wcześniej wskaźnik `void*` do Twojej zmiennej wynik, sprząta ten mały rekord z pamięci systemu i natychmiast zwraca 0 (program idzie dalej bez żadnego przestoju).
+  **Scenariusz 2: Wątek już czeka w „poczekalni”**   
+  `pthread_join` widzi flagę „już zakończony”, więc w ogóle nie usypia `main` – po prostu od razu kopiuje zapisany wcześniej wskaźnik `void*` do Twojej zmiennej wynik, sprząta ten mały rekord z pamięci systemu i natychmiast zwraca 0 (program idzie dalej bez żadnego przestoju).
 
-**`value_ptr` (2. argument):** Adres wskaźnika `void*` (stąd dwie gwiazdki `void**`), pod którym funkcja zapisze wynik zwrócony przez wątek (to, co wątek oddał w `return wynik;` lub `pthread_exit(wynik)`). Jeśli wątek niczego nie zwraca (albo wynik Cię nie obchodzi), podajesz po prostu `NULL`.
+* **`value_ptr` (2. argument):** Adres wskaźnika `void*` (stąd dwie gwiazdki `void**`), pod którym funkcja zapisze wynik zwrócony przez wątek (to, co wątek oddał w `return wynik;` lub `pthread_exit(wynik)`). Jeśli wątek niczego nie zwraca (albo wynik Cię nie obchodzi), podajesz po prostu `NULL`.
 
-**Wartość zwracana:** `0` przy sukcesie, albo kod błędu (dlatego w tutorialu owijają to w makro `HANDLE_ERR`).
+* **Wartość zwracana:** `0` przy sukcesie, albo kod błędu (dlatego w tutorialu owijają to w makro `HANDLE_ERR`).
 
 **Dlaczego `void**`? (Mechanizm przekazywania wyniku)**
 
 Skoro funkcja wątku zwraca wskaźnik typu `void*`, to żeby `pthread_join` mogło wpisać ten wskaźnik do Twojej zmiennej lokalnej w `main()`, musi dostać **adres tego wskaźnika** – czyli wskaźnik na wskaźnik (`void**`).
 
-* **Wariant A:** Wątek zwraca wynik (np. liczbę)
+**Wariant A:** Wątek zwraca wynik (np. liczbę)
+
 1. W funkcji wątku alokujesz pamięć na wynik na stercie i zwracasz wskaźnik:
 ```C
 void* watek(void* arg) {
@@ -77,7 +78,8 @@ printf("Wątek policzył: %d\n", *odebrany_wynik); // wypisze 42
 free(odebrany_wynik); // musisz zwolnić pamięć zaalokowaną w wątku!
 ```
 
-* **Wariant B:** Wątek nic nie zwraca (tylko modyfikuje wspólną strukturę)
+**Wariant B:** Wątek nic nie zwraca (tylko modyfikuje wspólną strukturę)
+
 Podajesz `NULL` jako drugi argument:
 ```C
 pthread_join(tid, NULL);
