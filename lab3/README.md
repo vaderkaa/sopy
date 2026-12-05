@@ -61,7 +61,7 @@ Skoro funkcja wątku zwraca wskaźnik typu `void*`, to żeby `pthread_join` mog�
 
 **Wariant A:** Wątek zwraca wynik (np. liczbę)
 
-1. W funkcji wątku alokujesz pamięć na wynik na stercie i zwracasz wskaźnik:
+* W funkcji wątku alokujesz pamięć na wynik na stercie i zwracasz wskaźnik:
 ```C
 void* watek(void* arg) {
     int* wynik = malloc(sizeof(int));
@@ -69,7 +69,7 @@ void* watek(void* arg) {
     return wynik; // zwraca void* (adres liczby 42 na stercie)
 }
 ```
-2. W `main()` deklarujesz pusty wskaźnik i podajesz jego adres (`&`) z rzutowaniem na `(void**)`:
+* W `main()` deklarujesz pusty wskaźnik i podajesz jego adres (`&`) z rzutowaniem na `(void**)`:
 ```C
 int* odebrany_wynik = NULL;
 pthread_join(tid, (void**)&odebrany_wynik);
@@ -80,7 +80,7 @@ free(odebrany_wynik); // musisz zwolnić pamięć zaalokowaną w wątku!
 
 **Wariant B:** Wątek nic nie zwraca (tylko modyfikuje wspólną strukturę)
 
-Podajesz `NULL` jako drugi argument:
+* Podajesz `NULL` jako drugi argument:
 ```C
 pthread_join(tid, NULL);
 ```
