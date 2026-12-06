@@ -172,3 +172,50 @@ pthread_t pthread_self(void);
 Funkcja `pthread_self()` zwraca identyfikator (`pthread_t`) wątku, który aktualnie ją wywołuje.
 
 **Wartość zwracana:** The `pthread_self()` function shall always be successful and no return value is reserved to indicate an error.
+
+### `man 3p pthread_mutex_destroy` i init
+
+```C
+#include <pthread.h>
+
+int pthread_mutex_destroy(pthread_mutex_t *mutex);
+int pthread_mutex_init(pthread_mutex_t *restrict mutex,
+                       const pthread_mutexattr_t *restrict attr);
+pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
+```
+
+* `int pthread_mutex_init(pthread_mutex_t *restrict mutex, const pthread_mutexattr_t *restrict attr)`
+  * **Przyjmuje:** wskaźnik na mutex (`mutex`) oraz wskaźnik na obiekt jego atrybutów (`attr` — zazwyczaj `NULL`, co oznacza ustawienia domyślne).
+  * **Alternatywa statyczna:** dla domyślnych atrybutów zamiast funkcji można użyć makra `pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;` (nie wykonuje ono jednak sprawdzania błędów).
+* `int pthread_mutex_destroy(pthread_mutex_t *mutex)`
+  * **Przyjmuje:** wskaźnik na zainicjalizowany, odblokowany mutex (`mutex`) i przenosi go w stan niezainicjalizowany.
+* **Zwracają (obie funkcje):** `0` przy sukcesie, w przeciwnym razie numer błędu (nie ustawiają `errno`, nigdy nie zwracają `EINTR`).
+
+**Na co uważać?**
+
+* **Niszczenie tylko w spoczynku:** Można zniszczyć wyłącznie odblokowany mutex. Próba zniszczenia mutexa zablokowanego, takiego, który inny wątek właśnie próbuje zablokować (`lock`) lub używa go w `pthread_cond_wait()`/`pthread_cond_timedwait()`, to *Undefined Behavior* (lub błąd `EBUSY`).
+* **Brak podwójnej inicjalizacji:** Ponowne wywołanie `pthread_mutex_init()` na już zainicjalizowanym mutexie to *Undefined Behavior* (`EBUSY`). Zniszczony mutex można jednak zainicjalizować ponownie.
+* **Zakaz użycia po zniszczeniu:** Wywołanie `pthread_mutex_destroy()` na niezainicjalizowanym mutexie lub odwoływanie się do niego po zniszczeniu to *Undefined Behavior* (`EINVAL`).
+* **Kody błędów `init`:** `EAGAIN` (brak zasobów systemowych innych niż pamięć), `ENOMEM` (brak pamięci), `EPERM` (brak uprawnień), `EINVAL` (błędna konfiguracja atrybutów `attr`).
+
+### `man 3p pthread_mutexattr_destroy`
+
+```C
+#include <pthread.h>
+
+int pthread_mutexattr_destroy(pthread_mutexattr_t *attr);
+int pthread_mutexattr_init(pthread_mutexattr_t *attr);
+```
+
+Funkcje do inicjalizacji i niszczenia obiektu atrybutów mutexa (`pthread_mutexattr_t`), przekazywanego jako 2. argument do `pthread_mutex_init()` (np. gdy mutex ma być współdzielony między procesami przez `PTHREAD_PROCESS_SHARED` lub rekurencyjny).
+
+* `int pthread_mutexattr_init(pthread_mutexattr_t *attr)`
+  * **Przyjmuje:** wskaźnik na obiekt atrybutów `attr` i wypełnia go wartościami domyślnymi.
+* `int pthread_mutexattr_destroy(pthread_mutexattr_t *attr)`
+  * **Przyjmuje:** wskaźnik na zainicjalizowany obiekt atrybutów `attr` i przenosi go w stan niezainicjalizowany.
+* **Zwracają (obie funkcje):** `0` przy sukcesie, w przeciwnym razie kod błędu (`init` zwraca `ENOMEM` przy braku pamięci; nigdy nie zwracają `EINTR`).
+
+**Na co uważać?**
+
+* **Niezależność od mutexa:** Po użyciu `attr` w `pthread_mutex_init()` można go od razu zniszczyć (`pthread_mutexattr_destroy`) — nie wpływa to na już utworzone mutexy.
+* **Brak podwójnej inicjalizacji i użycia po zniszczeniu:** Wywołanie `init` na już zainicjalizowanym obiekcie, `destroy` na niezainicjalizowanym lub odwoływanie się do zniszczonego obiektu (bez ponownego `init`) to *Undefined Behavior* (lub `EINVAL`).
