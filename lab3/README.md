@@ -90,3 +90,57 @@ pthread_join(tid, NULL);
 * **Sprzątanie zasobów wątku:** Dopóki nie wywołasz `pthread_join` na zwykłym (nie-`detached`) wątku, po jego zakończeniu w systemie zostaje jego „szkielet” (podobnie jak proces *zombie* przed `wait()`), przechowujący kod wyjścia. `pthread_join` odbiera wynik i zwalnia te struktury systemowe.
 * **Brak odpowiednika `wait(NULL)`:** Nie da się napisać „poczekaj na którykolwiek wątek, który skończy pierwszy”. Jeśli masz tablicę `k` wątków, robisz po prostu pętlę `for` po wszystkich identyfikatorach `tid[i]` po kolei. Jeśli wątek nr 2 skończy wcześniej niż nr 0, nic się nie dzieje – poczeka na swoją kolej w pętli, a gdy pętla do niego dojdzie, `pthread_join` zwróci natychmiast.
 * **Zasada „jeden raz”:** Na jednym wątku można wywołać `pthread_join` **tylko raz** i tylko wtedy, gdy wątek nie jest typu `detached`. Drugie wywołanie na tym samym `tid` to błąd / *Undefined Behavior*.
+
+### `man 3p pthread_attr_destroy`
+
+```C
+#include <pthread.h>
+
+int pthread_attr_destroy(pthread_attr_t *attr);
+int pthread_attr_init(pthread_attr_t *attr);
+```
+
+**Wartość zwracana:** `0` przy sukcesie, w przeciwnym razie numer błędu (nie ustawiają `errno`, nie zwracają `EINTR`).
+
+**Przykład użycia**
+
+```C
+pthread_attr_t attr;
+pthread_attr_init(&attr);
+pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+
+pthread_create(&tid, &attr, funkcja_watku, arg);
+
+pthread_attr_destroy(&attr); // można zniszczyć od razu po pthread_create() – wątek ma już kopię ustawień
+```
+
+**Na co uważać?**
+
+* **Kolejność i ponowne użycie:** Nie wolno wywołać `pthread_attr_init()` na już zainicjalizowanym obiekcie (Undefined Behavior / błąd `EBUSY`) ani `pthread_attr_destroy()` na niezainicjalizowanym (Undefined Behavior / błąd `EINVAL`). Zniszczony obiekt można jednak zainicjalizować ponownie przez `pthread_attr_init()`.
+* **Zakaz użycia po zniszczeniu:** Odwoływanie się do obiektu `attr` po `pthread_attr_destroy()` (bez ponownego init) to Undefined Behavior.
+* **Współdzielenie:** Jeden zainicjalizowany obiekt `attr` można bezpiecznie przekazać do wielu wywołań `pthread_create()` naraz (np. w pętli).
+* **Błędy:** `pthread_attr_init()` może zwrócić `ENOMEM` przy braku pamięci.
+
+### `man 3p pthread_attr_getdetachstate`
+
+```C
+#include <pthread.h>
+
+int pthread_attr_getdetachstate(const pthread_attr_t *attr,
+                                int *detachstate);
+int pthread_attr_setdetachstate(pthread_attr_t *attr, int detachstate);
+```
+
+**Wartość zwracana:** `0` przy sukcesie, w przeciwnym razie numer błędu (brak `EINTR`).
+
+Ustawiają lub odczytują stan odłączenia wątku (*detachstate*) w obiekcie atrybutów `pthread_attr_t`.
+
+* `int pthread_attr_setdetachstate(pthread_attr_t *attr, int detachstate)` – ustawia tryb tworzonego wątku:
+  * `PTHREAD_CREATE_JOINABLE` (domyślny) – zwykły wątek, na który trzeba wywołać `pthread_join()`.
+  * `PTHREAD_CREATE_DETACHED` – wątek odłączony (sam zwalnia zasoby po zakończeniu).
+* `int pthread_attr_getdetachstate(const pthread_attr_t *attr, int *detachstate)` – odczytuje aktualny stan z `attr` do zmiennej pod adresem `detachstate`.
+
+**Na co uważać?**
+
+* **Zakaz `join`/`detach`:** Na wątku utworzonym jako `PTHREAD_CREATE_DETACHED` nie wolno wywoływać `pthread_join()` ani `pthread_detach()`.
+* **Inicjalizacja i błędy:** Przekazanie niezainicjalizowanego `attr` to *Undefined Behavior* (lub `EINVAL`), a podanie innej wartości niż dwie powyższe stałe zwraca błąd `EINVAL`.
