@@ -219,3 +219,27 @@ Funkcje do inicjalizacji i niszczenia obiektu atrybutów mutexa (`pthread_mutexa
 
 * **Niezależność od mutexa:** Po użyciu `attr` w `pthread_mutex_init()` można go od razu zniszczyć (`pthread_mutexattr_destroy`) — nie wpływa to na już utworzone mutexy.
 * **Brak podwójnej inicjalizacji i użycia po zniszczeniu:** Wywołanie `init` na już zainicjalizowanym obiekcie, `destroy` na niezainicjalizowanym lub odwoływanie się do zniszczonego obiektu (bez ponownego `init`) to *Undefined Behavior* (lub `EINVAL`).
+
+### `man 3p pthread_mutex_lock`
+
+```C
+#include <pthread.h>
+
+int pthread_mutex_lock(pthread_mutex_t *mutex);
+int pthread_mutex_trylock(pthread_mutex_t *mutex);
+int pthread_mutex_unlock(pthread_mutex_t *mutex);
+```
+
+Mutex (*Mutual Exclusion*) chroni współdzielone dane przed wyścigiem (*data race*), wpuszczając do sekcji krytycznej tylko jeden wątek naraz.
+
+* `int pthread_mutex_lock(pthread_mutex_t *mutex)` – zajmuje mutex; jeśli jest zajęty przez inny wątek, usypia bieżący wątek do czasu jego zwolnienia.
+* `int pthread_mutex_trylock(pthread_mutex_t *mutex)` – nieblokująca wersja `lock`: jeśli mutex jest zajęty, nie usypia wątku, tylko od razu zwraca błąd `EBUSY`.
+* `int pthread_mutex_unlock(pthread_mutex_t *mutex)` – zwalnia mutex i budzi jeden z czekających wątków.
+* **Wartość zwracana:** `0` przy sukcesie, w przeciwnym razie kod błędu (nigdy nie zwracają `EINTR`). Na labach SOP nie sprawdza się błędów dla `lock`/`unlock` (sprawdza się tylko dla `trylock`).
+
+**Złote zasady (na co uważać)**
+
+* **Kiedy używać:** Gdy min. 2 wątki mają dostęp do tej samej pamięci i co najmniej jeden ją modyfikuje (przy samym odczycie lub rozłącznych fragmentach tablicy mutex jest zbędny).
+* **Krótka sekcja krytyczna:** Między `lock` a `unlock` trzymaj tylko operacje na współdzielonej pamięci, żeby nie blokować równoległości.
+* **Zakaz ponownego `lock` i cudzego `unlock`:** Domyślny mutex zablokowany 2 razy przez ten sam wątek powoduje *deadlock* (zakleszczenie) lub *UB*, a `unlock` z innego wątku niż właściciel to *UB*.
+* **Nie kopiować:** Mutex musi leżeć w jednym miejscu w pamięci (przekazuj go przez wskaźnik `&mx`, nigdy przez wartość).
