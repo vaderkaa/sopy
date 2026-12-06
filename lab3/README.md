@@ -144,3 +144,31 @@ Ustawiają lub odczytują stan odłączenia wątku (*detachstate*) w obiekcie at
 
 * **Zakaz `join`/`detach`:** Na wątku utworzonym jako `PTHREAD_CREATE_DETACHED` nie wolno wywoływać `pthread_join()` ani `pthread_detach()`.
 * **Inicjalizacja i błędy:** Przekazanie niezainicjalizowanego `attr` to *Undefined Behavior* (lub `EINVAL`), a podanie innej wartości niż dwie powyższe stałe zwraca błąd `EINVAL`.
+
+### `man 3p pthread_detach`
+
+```C
+#include <pthread.h>
+
+int pthread_detach(pthread_t thread);
+```
+
+**Wartość zwracana:** Tak jak wszystkie funkcje z biblioteki pthread: zwraca 0, gdy się uda, albo numer błędu bezpośrednio przez `return` (nie ustawia `errno`).
+
+* Mówisz systemowi operacyjnemu: „Nie będę robić `pthread_join` na tym wątku – jak tylko skończy pracę, od razu posprzątaj po nim całą pamięć (stos i deskryptor)”.
+Dzięki temu **wątek po zakończeniu nie trafia do tej „poczekalni” z wynikiem, tylko znika czysto z systemu bez wycieku pamięci.**
+Wątek może też wywołać ją sam na sobie w swojej własnej funkcji: `pthread_detach(pthread_self());`.
+* Nazwa detach (odłącz) może mylić, ale ta funkcja w żaden sposób nie przerywa ani nie zabija działającego wątku. Wątek pracuje sobie dalej tak jak pracował – zmienia się tylko sposób jego sprzątania w momencie, gdy sam dojdzie do `return`.
+* `pthread_detach(tid)` można wywołać tylko na wątku, który jest aktualnie `joinable` (czyli zwykłym).
+
+### `man 3p pthread_self`
+
+```C
+#include <pthread.h>
+
+pthread_t pthread_self(void);
+```
+
+Funkcja `pthread_self()` zwraca identyfikator (`pthread_t`) wątku, który aktualnie ją wywołuje.
+
+**Wartość zwracana:** The `pthread_self()` function shall always be successful and no return value is reserved to indicate an error.
