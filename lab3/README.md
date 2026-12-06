@@ -4,7 +4,7 @@
 
 Wątek to niezależny strumień wykonania kodu wewnątrz tego samego procesu (jak współlokatorzy w jednym mieszkaniu). Wątki współdzielą pamięć globalną, stertę (`malloc`) i deskryptory plików, ale każdy ma własny stos (zmienne lokalne), licznik rozkazów, maskę sygnałów oraz identyfikator tid (`pthread_t`).
 
-### `pthread_create`
+### `man 3p pthread_create`
 
 ```C
 int pthread_create(pthread_t *restrict thread,
@@ -35,7 +35,7 @@ int pthread_create(pthread_t *restrict thread,
 
 Nowy wątek dziedziczy po rodzicu maskę blokowanych sygnałów, ale nie dziedziczy sygnałów, które już przyszły i czekają w kolejce.
 
-### `pthread_join`
+### `man 3p pthread_join`
 
 `pthread_join` zatrzymuje (blokuje) wątek, który go wywołuje (najczęściej `main`), dopóki konkretny wątek o identyfikatorze `thread` nie zakończy pracy.
 
