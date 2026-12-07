@@ -37,6 +37,7 @@ typedef struct thrower_args
     pthread_t tid;          // identyfikator watku
     unsigned int seed;      // prywatne ziarno dla kazdego watku
     shared_state_t *shared; // wskaznik do wspolnej struktury (tej wyzej)
+    int balls_thrown;       // licznik rzutow dla tego watku
 } thrower_args_t;
 
 void make_throwers(thrower_args_t **args_ptr, int num_throwers, shared_state_t *shared); // fabryka watkow
@@ -105,6 +106,11 @@ int main(int argc, char **argv)
     // The resources used by detached threads cannod be freed as we are not sure if they are running yet
     // mogloby sie cos zjebac, a my mamy watki detached, wiec przy exit wszystkie watki same zostana zabite i posprzatane
     // jesli tworze watki jako joinable i czekam na nie w petli z join, to po petli musze posprzatac free + pthread_mutex_destroy
+
+    // wypisanie ile kulek rzucil kazdy watek
+    printf("Throws per thread:\n");
+    for (int i = 0; i < throwers_count; i++)
+        printf("Thread %d: %d\n", i, args[i].balls_thrown);
     exit(EXIT_SUCCESS);
 }
 
@@ -129,6 +135,7 @@ void make_throwers(thrower_args_t **args_ptr, int throwers_count, shared_state_t
     {
         args[i].seed = rand();
         args[i].shared = shared;
+        args[i].balls_thrown = 0; // zerujemy licznik przed startem watku
         HANDLE_ERR(pthread_create(&args[i].tid, &attr, throwing_func, &args[i]));
         // pthread_create wymaga jako ostatni argument void*, wiec przekazuje adres
     }
@@ -155,6 +162,7 @@ void *throwing_func(void *void_args)
         }
 
         int binno = throw_ball(&args->seed);
+        args->balls_thrown++;                               // podbijamy licznik rzuconych kulek
         pthread_mutex_lock(&args->shared->bins_mtx[binno]); // lockuje ta przegrodke, gdzie spadla kulka
         args->shared->bins[binno]++;
         pthread_mutex_unlock(&args->shared->bins_mtx[binno]);
