@@ -243,3 +243,7 @@ Mutex (*Mutual Exclusion*) chroni współdzielone dane przed wyścigiem (*data r
 * **Krótka sekcja krytyczna:** Między `lock` a `unlock` trzymaj tylko operacje na współdzielonej pamięci, żeby nie blokować równoległości.
 * **Zakaz ponownego `lock` i cudzego `unlock`:** Domyślny mutex zablokowany 2 razy przez ten sam wątek powoduje *deadlock* (zakleszczenie) lub *UB*, a `unlock` z innego wątku niż właściciel to *UB*.
 * **Nie kopiować:** Mutex musi leżeć w jednym miejscu w pamięci (przekazuj go przez wskaźnik `&mx`, nigdy przez wartość).
+
+### WAŻNY WNIOSEK O SPRZĄTANIU MUTEXÓW
+
+Jeśli tworzysz wątki jako **joinable** i czekasz na nie przez `pthread_join()`, to po pętli join musisz posprzątać (`free + pthread_mutex_destroy`), bo masz pewność, że żaden wątek już nie żyje. Jeśli używasz **detached** i kończysz cały proces od razu po zakończeniu zadań, **nie niszczysz zasobów** współdzielonych na ślepo przed `exit()`.
