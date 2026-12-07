@@ -1,4 +1,4 @@
-### Żelazny Schemat na Pliki Binarne w C
+# Żelazny Schemat na Pliki Binarne w C
 
 **1. Analiza struktur i ich wielkości**
 
