@@ -481,3 +481,9 @@ Na anulowane wątki możemy czekać używając `pthread_join`. Jeśli wątek zos
 * **`nanosleep(&req, &rem)`:** Usypia wątek na zadany czas względny:
   * `&req` — wskaźnik na `struct timespec` określający, jak długo wątek ma spać.
   * `&rem` — wskaźnik na `struct timespec`, gdzie system zapisze pozostały czas spania, jeśli wątek przerwie sygnał (`-1` i `errno = EINTR`; może być `NULL`).
+
+### Jak blokować wiele mutexów, żeby nie było deadlocka
+
+* **Zawsze ta sama globalna kolejność (hierarchia zasobów):** Jeśli wątek potrzebuje zablokować kilka mutexów naraz, **wszystkie wątki** muszą zajmować je w identycznej, z góry ustalonej kolejności — np. zawsze od **najmniejszego indeksu w tablicy** (`i1 < i2`) albo po adresie w pamięci (`&m1 < &m2`).
+* **Odblokowywanie:** W praktyce zaleca się odblokowywać w kolejności odwrotnej do blokowania (choć dla samego uniknięcia deadlocka kluczowa jest kolejność `lock`).
+* **Minimalny czas blokady:** Trzymaj mutex zajęty najkrócej, jak to możliwe — nigdy nie rób wewnątrz `sleep` ani długich operacji I/O.
