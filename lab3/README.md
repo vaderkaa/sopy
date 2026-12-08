@@ -422,3 +422,13 @@ int main(int argc, char *argv[])
     ...
 }
 ```
+
+**Zasada zwalniania zasobów (LIFO — odwrotna kolejność niż tworzenie):**
+
+Sprzątasz dokładnie od końca, żeby żaden żywy wątek nie odwołał się do zniszczonego mutexa ani zwolnionej pamięci:
+
+1. **Najpierw wątki (`pthread_join`)** – czekasz, aż wszystkie wątki skończą pracę (nikt już nie używa mutexów ani danych).
+2. **Potem mutexy (`pthread_mutex_destroy`)** – demontujesz zamki (szczególnie ważne, gdy mutex siedzi wewnątrz struktury z `malloc`, żeby nie zrobić *use-after-free*).
+3. **Na końcu pamięć i maski (`free`, `pthread_sigmask`)** – oddajesz pamięć systemowi i przywracasz starą maskę sygnałów (`SIG_SETMASK`).
+
+*(Uwaga: mutex w chwili `pthread_mutex_destroy` musi być odblokowany, a przy statycznym `PTHREAD_MUTEX_INITIALIZER` wywoływanie `destroy` nie jest wymagane.)*
