@@ -432,3 +432,38 @@ Sprzątasz dokładnie od końca, żeby żaden żywy wątek nie odwołał się do
 3. **Na końcu pamięć i maski (`free`, `pthread_sigmask`)** – oddajesz pamięć systemowi i przywracasz starą maskę sygnałów (`SIG_SETMASK`).
 
 *(Uwaga: mutex w chwili `pthread_mutex_destroy` musi być odblokowany, a przy statycznym `PTHREAD_MUTEX_INITIALIZER` wywoływanie `destroy` nie jest wymagane.)*
+
+### `man 3p pthread_cancel`
+
+```C
+#include <pthread.h>
+
+int pthread_cancel(pthread_t thread);
+```
+
+**Thread-safe:** funkcja bezpieczna do wywołania z wielu wątków naraz (nie używa wspólnych zmiennych statycznych/globalnych). Unikaj: `rand()`, `strerror()`, `strtok()`, `localtime()` — używaj wersji z `_r`.   
+**Asynchronous cancelability:** natychmiastowe zabicie wątku przez `pthread_cancel` w losowym miejscu (niebezpieczne przy mutexach i malloc; bezpieczne są tylko 3 funkcje `pthread_cancel*`).   
+**Cancelation points:** wyznaczone funkcje (np. read, write, sleep, poll, sem_wait, pthread_join, sigwait, pthread_testcancel), w których wątek z domyślnym (odroczonym) trybem anulowania sprawdza `pthread_cancel` i kończy działanie.
+
+### Cleanup handlers (`pthread_cleanup_push` / `pthread_cleanup_pop`)
+
+* **Po co są:** W C nie ma bloku `finally` — jeśli wątek zostanie anulowany (`pthread_cancel`) lub zakończy się przez `pthread_exit()`, nie wykona kodu po punkcie anulowania (zostawi zamknięty mutex lub wyciek pamięci).
+* **`pthread_cleanup_push(fn, arg)`:** Odkłada funkcję `fn(arg)` na prywatny stos sprzątania wątku (LIFO — ostatnia dodana wykona się pierwsza).
+* **`pthread_cleanup_pop(execute)`:** Zdejmuje funkcję ze stosu. Jeśli `execute != 0` (np. `1`), dodatkowo ją wykonuje; jeśli `0`, tylko usuwa ze stosu bez wywołania.
+* **Kiedy odpala się sprzątanie:** Przy `pthread_cancel()`, gdy dojdzie do punktu anulowania, przy `pthread_exit()` oraz przy `pthread_cleanup_pop(1)` (nie odpala się przy zwykłym `return`!).
+* **Zasada składniowa:** `push` i `pop` to makra otwierające `{` i zamykające `}` — muszą występować parami w tym samym bloku i nie wolno wyskakiwać ze środka przez `return`, `break`, `continue` ani `goto`.
+
+### `man 3p pthread_cleanup_push` i `man 3p pthread_cleanup_pop`
+
+```C
+#include <pthread.h>
+
+void pthread_cleanup_pop(int execute);
+void pthread_cleanup_push(void (*routine)(void*), void *arg);
+```
+
+Przy zakończeniu wątku wszystkie funkcje czyszczące zostaną wywołane w odwrotnej kolejności niż były dodawane.   
+Funkcje czyszczące mogą być też usunięte przez wywołanie `void pthread_cleanup_pop(int execute)`. Ciekawostką jest tutaj argument `execute`, który pozwala **wywołać usuwaną funkcję przed usunięciem**, jeśli nie jest zerem.   
+**Na każde wywołanie `pthread_cleanup_push` musi przypadać odpowiadające mu `pthread_cleanup_pop`.**
+
+Na anulowane wątki możemy czekać używając `pthread_join`. Jeśli wątek został anulowany wskaźnik przekazany jako `value_ptr` zostanie ustawiony na `PTHREAD_CANCELED`.
