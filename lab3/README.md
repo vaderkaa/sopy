@@ -467,3 +467,17 @@ Funkcje czyszczące mogą być też usunięte przez wywołanie `void pthread_cle
 **Na każde wywołanie `pthread_cleanup_push` musi przypadać odpowiadające mu `pthread_cleanup_pop`.**
 
 Na anulowane wątki możemy czekać używając `pthread_join`. Jeśli wątek został anulowany wskaźnik przekazany jako `value_ptr` zostanie ustawiony na `PTHREAD_CANCELED`.
+
+### Czas i zegary (`man 7 time`, `man 3p clock_getres`)
+
+* **Real time vs CPU time:** `Real time` to rzeczywisty czas zegarowy (leci też podczas `sleep`), a `Process/Thread time` to czas faktycznego użycia procesora.
+* **`struct timespec`:** Struktura czasu o rozdzielczości nanosekundowej (`time_t tv_sec` — sekundy, `long tv_nsec` — nanosekundy $0..999\,999\,999$).
+* **`clock_gettime(clock_id, &tp)`:** Pobiera aktualny czas z zegara (`0` = sukces, `-1` = błąd):
+  * `clock_id` — wybór zegara: `CLOCK_REALTIME` (czas od Epoki Uniksa `1970-01-01 UTC`, może być przestawiony przez system/NTP) lub `CLOCK_MONOTONIC` (czas od startu systemu, **nigdy się nie cofa** — najlepszy do mierzenia upływu czasu).
+  * `&tp` — wskaźnik na strukturę `timespec`, do której funkcja zapisze pobrany czas.
+* **`clock_getres(clock_id, &res)`:** Zwraca rozdzielczość (najmniejszy krok pomiaru) zegara; dzięki *High-Resolution Timers* (HRT) w Linuksie wynosi zwykle 1 ns (zamiast dawnych *jiffies* zależnych od `HZ`):
+  * `clock_id` — identyfikator sprawdzanego zegara.
+  * `&res` — wskaźnik na strukturę `timespec`, do której zapisana zostanie rozdzielczość (może być `NULL`, jeśli sprawdzamy tylko, czy `clock_id` istnieje).
+* **`nanosleep(&req, &rem)`:** Usypia wątek na zadany czas względny:
+  * `&req` — wskaźnik na `struct timespec` określający, jak długo wątek ma spać.
+  * `&rem` — wskaźnik na `struct timespec`, gdzie system zapisze pozostały czas spania, jeśli wątek przerwie sygnał (`-1` i `errno = EINTR`; może być `NULL`).
