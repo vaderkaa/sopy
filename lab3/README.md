@@ -1,5 +1,7 @@
 # LAB3
 
+# WĄTKI
+
 ### Idea wątku
 
 Wątek to niezależny strumień wykonania kodu wewnątrz tego samego procesu (jak współlokatorzy w jednym mieszkaniu). Wątki współdzielą pamięć globalną, stertę (`malloc`) i deskryptory plików, ale każdy ma własny stos (zmienne lokalne), licznik rozkazów, maskę sygnałów oraz identyfikator tid (`pthread_t`).
@@ -173,6 +175,8 @@ Funkcja `pthread_self()` zwraca identyfikator (`pthread_t`) wątku, który aktua
 
 **Wartość zwracana:** The `pthread_self()` function shall always be successful and no return value is reserved to indicate an error.
 
+# MUTEXY
+
 ### `man 3p pthread_mutex_destroy` i init
 
 ```C
@@ -247,3 +251,174 @@ Mutex (*Mutual Exclusion*) chroni współdzielone dane przed wyścigiem (*data r
 ### WAŻNY WNIOSEK O SPRZĄTANIU MUTEXÓW
 
 Jeśli tworzysz wątki jako **joinable** i czekasz na nie przez `pthread_join()`, to po pętli join musisz posprzątać (`free + pthread_mutex_destroy`), bo masz pewność, że żaden wątek już nie żyje. Jeśli używasz **detached** i kończysz cały proces od razu po zakończeniu zadań, **nie niszczysz zasobów** współdzielonych na ślepo przed `exit()`.
+
+# SYGNAŁY
+
+### `man 3p signal`
+
+**Idea sygnałów**
+Sygnały to asynchroniczne „powiadomienia” od jądra lub innego procesu, które przerywają wątek, by poinformować go o jakimś zdarzeniu (np. `Ctrl+C`, błąd pamięci czy prośba o zamknięcie).
+
+**Zasady w wielowątkowości:**
+
+* **Reakcja (dyspozycja)** na sygnał jest wspólna dla całego procesu (ustawiana przez `sigaction`).
+* **Maska blokowania** jest osobna dla każdego wątku (`pthread_sigmask`) i dziedziczona przy tworzeniu nowych wątków.
+* Sygnał wysłany do procesu trafia do **jednego losowego wątku**, który nie ma go zablokowanego.
+* **Złoty wzorzec na SOP:** blokujesz sygnały we wszystkich wątkach, a w jednym dedykowanym wątku odbierasz je synchronicznie funkcją `sigwait()`.
+
+**Najważniejsze sygnały:**
+
+* `SIGINT` (2) – przerwanie z klawiatury (`Ctrl+C`), domyślnie zabija proces (`Term`).
+* `SIGTERM` (15) – grzeczna prośba o zakończenie programu (`Term`).
+* `SIGKILL` (9) i `SIGSTOP` (19) – bezwzględne zabicie / zatrzymanie procesu; **nie da się ich zablokować, przechwycić ani zignorować**.
+* `SIGUSR1` (10) / `SIGUSR2` (12) – puste sygnały do własnego użytku programisty (domyślnie `Term`).
+* `SIGALRM` (14) – budzik z `alarm()` (`Term`).
+* `SIGSEGV` (11) – błąd dostępu do pamięci (`Core`).
+* `SIGPIPE` (13) – zapis do potoku/gniazda bez czytelnika (`Term`).
+* `SIGCHLD` (17) – proces potomny zakończył działanie (domyślnie ignorowany – `Ign`).
+
+**Kolejkowanie i przerywanie funkcji (`EINTR`):**
+
+* **Sygnały standardowe (`1`–`31`)** działają jak flaga (nie kolejkują się) — jeśli ten sam sygnał przyjdzie 5 razy pod blokadą, po odblokowaniu wątek dostanie go tylko raz, a kolejność różnych sygnałów jest losowa.
+* **Sygnały real-time (`SIGRTMIN+n`)** trafiają do kolejki — dojdą wszystkie w kolejności wysłania (od najniższego numeru).
+* **Błąd `EINTR`:** jeśli w trakcie czekania na blokującej funkcji (np. `read`, `poll`, `nanosleep`) wątek dostanie sygnał obsługiwany handlerem, funkcja ta przerywa czekanie i zwraca `-1` z `errno == EINTR` (informacja, że czekanie przerwał sygnał, a nie błąd sprzętu).
+
+### `man 3p kill`
+
+```C
+#include <signal.h>
+
+int kill(pid_t pid, int sig);
+```
+
+* Argument `pid` określa, do którego procesu lub grupy procesów kierowany jest sygnał:
+  * `pid > 0` - sygnał jest wysyłany do procesu o PID równym pid
+  * `pid = 0` - sygnał wysyłany jest do procesów należących do grupy procesów nadawcy (nadawca również otrzymuje sygnał)
+  * `pid = -1` - sygnał wysyłany do wszystkich procesów, do których nadawca ma uprawnienia (w tym do samego siebie)
+  * `pid < -1` - sygnał wysyłany jest do procesów o identyfikatorze grupy równym co do modułu pid
+* Argument `sig` specyfikuje jaki sygnał powinien być wysłany. Może on przyjmować następujące wartości:
+  * numer sygnału - najlepiej przekazać jako jedno z makr zdefiniowanych w pliku nagłówkowym `<signal.h>` jak np. `SIGTERM`, `SIGKILL` czy `SIGUSR1`.
+  * wartość zero - w takim przypadku żaden sygnał nie zostanie wysłany, a jedynie zajdzie sprawdzenie potencjalnych błędów wykonania funkcji.
+* **Funkcja zwraca** 0 w przypadku poprawnego wykonania. W przeciwnym wypadku zwracana jest wartość -1 i ustawiana jest odpowiednia wartość zmiennej `errno`.
+
+### `man 3p pthread_kill`
+
+```C
+#include <signal.h>
+
+int pthread_kill(pthread_t thread, int sig);
+```
+
+Używając jej tylko wybrany wątek otrzymuje dany sygnał. Jeśli go blokuje, otrzyma go od razu po zdjęciu blokady.
+
+### `man 3p pthread_sigmask`
+
+```C
+#include <signal.h>
+
+int pthread_sigmask(int how, const sigset_t *restrict set,
+                    sigset_t *restrict oset);
+int sigprocmask(int how, const sigset_t *restrict set,
+                sigset_t *restrict oset);
+```
+
+W programie wielowątkowym do ustawienia maski sygnałów należy użyć funkcji pthread_sigmask, która ustawia maskę sygnałów lokalną dla danego wątku. **Wątki dziedziczą maskę sygnałów po wątku, który je utworzył.**
+
+* `how` typu int określa w jaki sposób nowa maska ma wpłynąć na aktualną maskę. Dostępne opcje:
+  * `SIG_BLOCK` - wynikowa maska sygnałów jest sumą zbiorów maski wskazanej przez set i aktualnej maski sygnałów (określamy jakie sygnały chcemy dodać do maski).
+  * `SIG_SETMASK` - wynikowa maska sygnałów jest maską sygnałów wskazywaną przez set.
+  * `SIG_UNBLOCK` - wynikowa maska sygnałów jest przecięciem aktualnej maski i dopełnieniem zbioru maski wskazanej przez set (Określamy jakie sygnały chcemy usunąć z maski).
+* `set` typu `const sigset_t *` to wskaźnik na maskę, na podstawie której chcemy modyfikować poprzednią maskę.
+* `oset` typu `sigset_t *` jest wskaźnikiem na obiekt do którego chcemy zapisać maskę sygnałów sprzed edycji.
+
+**Przykład**
+
+```C
+sigset_t mask, oldmask;
+sigemptyset(&mask);
+sigaddset(&mask, SIGUSR1);
+pthread_sigmask(SIG_BLOCK, &mask, &oldmask);
+// spowoduje dodanie SIGUSR1 do listy blokowanych sygnałów w aktualnym wątku.
+```
+
+### `man 3p sigwait`
+
+```C
+#include <signal.h>
+
+int sigwait(const sigset_t *restrict set, int *restrict sig);
+```
+
+W pierwszym parametrze umieszczamy zestaw sygnałów na które chcemy czekać. Powinny być one zablokowane w danym wątku. Drugi parametr sig jest wyjściowy - zostanie tam umieszczony numer sygnału który przerwał wywołanie sigwait.
+
+**Przykład**
+
+```C
+#include <stdio.h>
+#include <stdlib.h>
+#include <pthread.h>
+#include <signal.h>
+#include <string.h>
+#include <errno.h>
+
+static sigset_t signal_mask; // zbiór sygnałów, które blokujemy i na które czekamy
+
+void *signal_thread(void *arg)
+{
+    int sig_caught; // tutaj sigwait wpisze numer odebranego sygnału
+    int rc;
+
+    // Usypia ten wątek i czeka, aż przyjdzie któryś z ZABLOKOWANYCH sygnałów z signal_mask.
+    // Zablokowany sygnał nie zabija procesu, tylko siedzi "w poczekalni" (pending) –
+    // sigwait bezpiecznie zdejmuje go z tej poczekalni jako zwykłą liczbę int.
+    rc = sigwait(&signal_mask, &sig_caught);
+    if (rc != 0) {
+        // obsługa błędu
+    }
+
+    // To jest zwykły kod wątku (a nie signal handler!), więc tu LEGALNIE i bezpiecznie
+    // możesz używać mutexów, printf(), malloc(), ustawiać flagę stop = 1 itp.
+    switch (sig_caught)
+    {
+    case SIGINT: // przyszedł Ctrl+C
+        // np. blokujesz mutex, ustawiasz flagę końca pracy, odblokowujesz mutex
+        break;
+    case SIGTERM: // przyszedł kill
+        // obsługa zamknięcia
+        break;
+    default:
+        fprintf(stderr, "\nUnexpected signal %d\n", sig_caught);
+        break;
+    }
+    return NULL;
+}
+
+int main(int argc, char *argv[])
+{
+    pthread_t sig_thr_id; // ID dedykowanego wątku od sygnałów
+    int rc;
+
+    // 1. Tworzymy pusty zestaw i wrzucamy do niego sygnały, które chcemy przejąć
+    sigemptyset(&signal_mask);
+    sigaddset(&signal_mask, SIGINT);
+    sigaddset(&signal_mask, SIGTERM);
+
+    // 2. BLOKUJEMY te sygnały w main() ZANIM powstaną jakiekolwiek inne wątki!
+    // Nowe wątki dziedziczą maskę po wątku tworzącym, więc żaden wątek roboczy
+    // nie zostanie przypadkowo przerwany w środku pracy (np. podczas trzymania mutexa).
+    rc = pthread_sigmask(SIG_BLOCK, &signal_mask, NULL);
+    if (rc != 0) {
+        // obsługa błędu
+    }
+
+    // 3. Odpalamy jeden specjalny wątek, który będzie wyłapywał te sygnały przez sigwait()
+    rc = pthread_create(&sig_thr_id, NULL, signal_thread, NULL);
+    if (rc != 0) {
+        // obsługa błędu
+    }
+
+    // 4. Tutaj normalnie tworzysz wątki robocze i robisz resztę programu –
+    // wszystkie mają już zablokowane SIGINT i SIGTERM
+    ...
+}
+```
