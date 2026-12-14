@@ -487,3 +487,14 @@ Na anulowane wątki możemy czekać używając `pthread_join`. Jeśli wątek zos
 * **Zawsze ta sama globalna kolejność (hierarchia zasobów):** Jeśli wątek potrzebuje zablokować kilka mutexów naraz, **wszystkie wątki** muszą zajmować je w identycznej, z góry ustalonej kolejności — np. zawsze od **najmniejszego indeksu w tablicy** (`i1 < i2`) albo po adresie w pamięci (`&m1 < &m2`).
 * **Odblokowywanie:** W praktyce zaleca się odblokowywać w kolejności odwrotnej do blokowania (choć dla samego uniknięcia deadlocka kluczowa jest kolejność `lock`).
 * **Minimalny czas blokady:** Trzymaj mutex zajęty najkrócej, jak to możliwe — nigdy nie rób wewnątrz `sleep` ani długich operacji I/O.
+
+# Wysyłanie sygnałów z konsoli
+
+```bash
+kill -USR1 $(pgrep main)
+kill -USR2 $(pgrep main)
+kill -INT $(pgrep main)
+
+for i in {1..10}; do kill -USR1 $(pgrep main); done
+for i in {1..10}; do kill -USR1 $(pgrep main); kill -USR2 $(pgrep main); done
+```
