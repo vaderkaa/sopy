@@ -6,10 +6,16 @@ endif
 
 .PHONY: clean all
 
-all: sop-vp
+all: sop-vp-1-2 sop-vp-3 sop-vp-4
 
-sop-vp: sop-vp.c video-player.h	
-	gcc $(CFLAGS) -o sop-vp sop-vp.c
+sop-vp-1-2: sop-vp-1-2.c video-player.h
+	gcc $(CFLAGS) -o sop-vp-1-2 sop-vp-1-2.c
+
+sop-vp-3: sop-vp-3.c video-player.h
+	gcc $(CFLAGS) -o sop-vp-3 sop-vp-3.c
+
+sop-vp-4: sop-vp-4.c video-player.h
+	gcc $(CFLAGS) -o sop-vp-4 sop-vp-4.c
 
 clean:
-	rm -f sop-vp
+	rm -f sop-vp-1-2 sop-vp-3 sop-vp-4
